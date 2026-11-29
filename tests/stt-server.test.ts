@@ -7,6 +7,7 @@ import {
   isPythonCommand,
   LocalSttServerManager,
   resolveLocalSttPaths,
+  describeDefaultModelLookup,
   resolveServerScript,
   type SpawnFn
 } from '../src/main/stt/server';
@@ -230,5 +231,20 @@ describe('isPythonCommand', () => {
     expect(isPythonCommand('powershell')).toBe(false);
     expect(isPythonCommand('venv/Scripts/python.exe')).toBe(false);
     expect(isPythonCommand('')).toBe(false);
+  });
+});
+
+describe('describeDefaultModelLookup', () => {
+  const root = 'C:\\Users\\u\\AppData\\Local\\WindVoice\\stt';
+
+  it('names the checked default model folder and why it was not used', () => {
+    const msg = describeDefaultModelLookup('win32', root, (p) => (p === root ? 'ok' : 'EPERM'));
+    expect(msg).toContain(`${root}\\models\\${DEFAULT_STT_MODEL_NAME}: EPERM`);
+    expect(msg).toContain('(root: ok)');
+  });
+
+  it('says when there is no default folder to look in', () => {
+    expect(describeDefaultModelLookup('win32', null)).toBe('LOCALAPPDATA is not set');
+    expect(describeDefaultModelLookup('darwin', root)).toBe('no default folder on this platform');
   });
 });

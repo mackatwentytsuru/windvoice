@@ -13,7 +13,7 @@
 // self-terminates if WindVoice dies without a clean quit.
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { debug } from '@main/debug';
 import type { LocalSttSettings } from '@shared/types';
@@ -80,6 +80,33 @@ export function resolveLocalSttPaths(
     if (model === '' && fileExists(defaultModel)) model = defaultModel;
   }
   return { python, modelDir: model };
+}
+
+export type PathCheck = (p: string) => string;
+
+/** 'ok', 'missing', or the error code that made the path unreadable (EPERM, EBUSY, ...). */
+export function checkPath(p: string): string {
+  try {
+    return statSync(p, { throwIfNoEntry: false }) ? 'ok' : 'missing';
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code ?? errMsg(err);
+  }
+}
+
+/**
+ * Explain why the empty model folder could not be filled automatically, for
+ * the debug log only (the UI shows a short localized message). Without this
+ * a failed auto-detect and a never-installed engine look the same.
+ */
+export function describeDefaultModelLookup(
+  platform: NodeJS.Platform = process.platform,
+  root: string | null = defaultSttRoot(),
+  check: PathCheck = checkPath
+): string {
+  if (platform !== 'win32') return 'no default folder on this platform';
+  if (!root) return 'LOCALAPPDATA is not set';
+  const defaultModel = path.win32.join(root, 'models', DEFAULT_STT_MODEL_NAME);
+  return `default ${defaultModel}: ${check(defaultModel)} (root: ${check(root)})`;
 }
 
 /**
@@ -234,7 +261,11 @@ export class LocalSttServerManager {
     if (!modelDir) {
       throw new LocalSttError(
         'not-configured',
-        'local STT modelDir is empty (point it at the sherpa-onnx model folder)'
+        `local STT modelDir is empty (point it at the sherpa-onnx model folder); ${describeDefaultModelLookup(
+          process.platform,
+          defaultSttRoot(),
+          (p) => (this.fileExists(p) ? 'ok' : checkPath(p))
+        )}`
       );
     }
     // Only ever launch a Python interpreter on a .py script: the settings come
