@@ -234,6 +234,9 @@ export class DictationOrchestrator {
       this.quietPrewarmTimer = null;
     }
     if (this.disposed || this.inFlight || this.client?.isOpen()) return;
+    // The local engine never uses the realtime socket: reconnecting it after
+    // sleep or a network change only produced failed DNS lookups offline.
+    if (settingsStore.get().stt.engine === 'local') return;
     this.ensureConnected().then(
       () => {
         if (!this.inFlight) this.updateStatus('idle');

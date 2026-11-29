@@ -256,6 +256,13 @@ describe('DictationOrchestrator — local STT engine', () => {
     expect(hoisted.transcribe).toHaveBeenCalledTimes(1);
   });
 
+  it('does not reconnect to OpenAI after sleep/network change in local mode', async () => {
+    orch.recycleConnection('power resume');
+    await Promise.resolve();
+    expect(hoisted.instances).toHaveLength(0);
+    expect(secureStore.getApiKey).not.toHaveBeenCalled();
+  });
+
   it('does not require an OpenAI API key in local mode', async () => {
     await orch.start();
     expect(secureStore.getApiKey).not.toHaveBeenCalled();
